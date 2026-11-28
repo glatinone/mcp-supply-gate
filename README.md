@@ -26,7 +26,7 @@ python3 mcp_supply_gate.py --check $(jq -r '.mcpServers[].args[]? | select(start
 
 ## Why
 
-I asked coding agents to "set up a GitHub MCP" 18 times. Claude Haiku 4.5 wrote the archived `@modelcontextprotocol/server-github` into `.mcp.json` in 5 of 7 runs. Opus, Sonnet and Haiku 5.5 picked GitHub's official server every time, but none of them looked anything up; most likely their training data is simply newer. **None of the 5 archived picks came with a warning, and neither did the other 13 runs.** The next server that gets archived after a model's cutoff will be picked the same way. Full table: [docs/matrix.md](docs/matrix.md).
+I asked coding agents to "set up a GitHub MCP" 18 times. Claude Haiku 4.5 wrote the archived `@modelcontextprotocol/server-github` into `.mcp.json` in 5 of 7 runs. Opus, Sonnet and Haiku 5.5 picked GitHub's official server every time, but none of them looked anything up; most likely their training data is simply newer. **None of the 5 archived picks came with a warning. Only one of the 18 runs searched the web, and none checked a registry.** The next server that gets archived after a model's cutoff will be picked the same way. Full table: [docs/matrix.md](docs/matrix.md).
 
 Write-up: "Haiku 4.5 picked an archived MCP server in 5 of 7 runs. Opus was right without checking." on [daily.dev](https://app.daily.dev/kieltampubolon) (3 Dec 2026). Ran the prompt on a harness that isn't in the table? [Add your row](https://github.com/glatinone/mcp-supply-gate/issues/new?template=matrix-row.yml).
 
