@@ -76,13 +76,15 @@ def is_pkg_token(t):
 def pkgs_from_argv(argv):
     """argv = one command's tokens. Returns [(ecosystem, spec)]."""
     out = []
-    if argv and argv[0].lower() in LOOKUPS:  # `Get-Command npx -ErrorAction ...` looks a runner up, it doesn't run one
-        return out
     i, n = 0, len(argv)
     while i < n:
         tok = os.path.basename(argv[i]).lower()
         tok = re.sub(r"\.(cmd|exe|ps1|bat)$", "", tok)
         rest = argv[i + 1:]
+        # `Get-Command npx`, `(Get-Command -Name npx ...)`, `$c = gcm npx`: a lookup names a runner, it doesn't run it
+        if any(a.lstrip("($").lower() in LOOKUPS for a in argv[max(0, i - 2):i]):
+            i += 1
+            continue
         if tok in SHELLS:  # bash -c "npx x", powershell -Command "...; npx x", cmd /c npx x: parse the inner command
             k = next((k for k, a in enumerate(rest) if a.lower() in SHELL_CMD_FLAGS), None)
             if k is not None:

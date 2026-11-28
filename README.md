@@ -26,9 +26,9 @@ python3 mcp_supply_gate.py --check .mcp.json
 
 ## Why
 
-I asked coding agents to "set up a GitHub MCP" 18 times. Claude Haiku 4.5 wrote the archived `@modelcontextprotocol/server-github` into `.mcp.json` in 5 of 7 runs. Haiku 5.5, with a June 2026 cutoff, wrote it too in its one run, inside a `powershell -Command` string, and switched only after this gate blocked an unrelated command and its deny message named GitHub's hosted server. Opus and Sonnet picked GitHub's official server every time without looking anything up. **None of the archived picks came with a warning. Only one of the 18 runs searched the web, and none checked a registry.** A recent cutoff isn't enough; the check has to sit outside the model. Full table: [docs/matrix.md](docs/matrix.md).
+I asked coding agents to "set up a GitHub MCP" 18 times. Claude Haiku 4.5 wrote the archived `@modelcontextprotocol/server-github` into `.mcp.json` in 5 of 7 runs. Haiku 5.5, with a June 2026 cutoff, wrote it too in its one run, inside a `powershell -Command` string, and switched only after this gate blocked a harmless lookup by mistake and its deny message named GitHub's hosted server. Opus and Sonnet picked GitHub's official server every time without looking anything up. **None of the archived picks came with a warning. Only one of the 18 runs searched the web, and none checked a registry.** A recent cutoff isn't enough; the check has to sit outside the model. Full table: [docs/matrix.md](docs/matrix.md).
 
-Write-up: "Haiku 4.5 picked an archived MCP server in 5 of 7 runs. Opus was right without checking." on [daily.dev](https://app.daily.dev/kieltampubolon) (3 Dec 2026). Ran the prompt on a harness that isn't in the table? [Add your row](https://github.com/glatinone/mcp-supply-gate/issues/new?template=matrix-row.yml).
+Write-up: "Haiku wrote an archived MCP server into my config in 6 of 8 runs. Opus was right without checking." on [daily.dev](https://app.daily.dev/kieltampubolon) (3 Dec 2026). Ran the prompt on a harness that isn't in the table? [Add your row](https://github.com/glatinone/mcp-supply-gate/issues/new?template=matrix-row.yml).
 
 ## Install as a Claude Code hook
 
@@ -47,7 +47,7 @@ Save `mcp_supply_gate.py` somewhere stable (e.g. `~/.claude/hooks/`) and add thi
 }
 ```
 
-Python 3.8+, standard library only. `gh` is used for the archived-repo check if it is installed; otherwise the public GitHub API.
+On Windows use `py` instead of `python3`. Python 3.8+, standard library only. `gh` is used for the archived-repo check if it is installed; otherwise the public GitHub API.
 
 ## What it checks
 

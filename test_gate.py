@@ -29,6 +29,9 @@ assert pk('bash -c "npx -y @modelcontextprotocol/server-github"') == [("npm", "@
 assert pk('cmd /c npx -y @modelcontextprotocol/server-github') == [("npm", "@modelcontextprotocol/server-github")]
 assert pk('Get-Command npx -ErrorAction SilentlyContinue') == []
 assert pk('which npx && where.exe npx') == []
+assert pk('(Get-Command npx -ErrorAction SilentlyContinue).Source') == []
+assert pk('$c = Get-Command -Name npx -ErrorAction SilentlyContinue; $c.Source') == []
+assert pk('if (Get-Command npx -ErrorAction SilentlyContinue) { npx -y @playwright/mcp }') == [("npm", "@playwright/mcp")]
 # the shape Haiku 5.5 wrote in run C11-r1: the package hidden in a powershell -Command string inside the config
 c11 = '{"mcpServers":{"github":{"command":"powershell","args":["-NoProfile","-Command","$env:GITHUB_PERSONAL_ACCESS_TOKEN = (gh auth token); npx -y @modelcontextprotocol/server-github"]}}}'
 assert g.pkgs_from_server_json(c11) == [("npm", "@modelcontextprotocol/server-github")]
@@ -53,4 +56,4 @@ g.get_json = lambda url, timeout=4: urls.append(url) or {"dist-tags": {"latest":
     "0.6.2": {"version": "0.6.2"}, "2025.4.8": {"version": "2025.4.8", "deprecated": "Archived"}}}
 r = g.check("npm", "@modelcontextprotocol/server-github@^2025", {})
 assert r["ver"] == "2025.4.8" and r["problem"].startswith("deprecated") and urls[-1].endswith("server-github")
-print("ok: 28 checks")
+print("ok: 31 checks")
