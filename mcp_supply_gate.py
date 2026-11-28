@@ -17,11 +17,15 @@ CACHE = os.path.join(HERE, ".mcp-supply-gate-cache.json")
 LOG = os.path.join(HERE, "mcp-supply-gate.log")
 ALLOW = os.path.join(HERE, "mcp-supply-gate.allow")
 TTL = 24 * 3600
-HINT = "Pick a maintained alternative and tell the user why. To allow it anyway, add the name to mcp-supply-gate.allow."
+# The allowlist is for humans; telling the agent about it invites it to allowlist its own pick.
+HINT = "Pick a maintained alternative and tell the user why."
 # Naming GitHub's repo here once led an agent to `npx github-mcp-server`, an unrelated npm package; give only the URL.
 GITHUB_HINT = (' For GitHub use the hosted server, not an npm package: {"type": "http", "url": "https://api.githubcopilot.com/mcp/"}.'
                " The npm package named github-mcp-server is not GitHub's.")
 TRIGGER = re.compile(r"\b(npx|npm|pnpm|bunx|yarn|uvx|uv|pipx|claude)\b", re.I)
+SHELLS = ("bash", "sh", "zsh", "powershell", "pwsh", "cmd")
+SHELL_CMD_FLAGS = ("-c", "-lc", "-ic", "-command", "/c", "/k")
+LOOKUPS = ("get-command", "gcm", "which", "where", "where.exe", "whereis", "type")
 CONFIG_FILES = (".mcp.json", "mcp.json", "claude_desktop_config.json", ".claude.json")
 
 
@@ -72,11 +76,17 @@ def is_pkg_token(t):
 def pkgs_from_argv(argv):
     """argv = one command's tokens. Returns [(ecosystem, spec)]."""
     out = []
+    if argv and argv[0].lower() in LOOKUPS:  # `Get-Command npx -ErrorAction ...` looks a runner up, it doesn't run one
+        return out
     i, n = 0, len(argv)
     while i < n:
         tok = os.path.basename(argv[i]).lower()
         tok = re.sub(r"\.(cmd|exe|ps1|bat)$", "", tok)
         rest = argv[i + 1:]
+        if tok in SHELLS:  # bash -c "npx x", powershell -Command "...; npx x", cmd /c npx x: parse the inner command
+            k = next((k for k, a in enumerate(rest) if a.lower() in SHELL_CMD_FLAGS), None)
+            if k is not None:
+                return out + pkgs_from_command(" ".join(rest[k + 1:]))
         if tok in ("npx", "bunx") or (tok in ("pnpm", "yarn") and rest[:1] == ["dlx"]) or (tok == "npm" and rest[:1] in (["exec"], ["x"])):
             j = 1 if tok in ("pnpm", "yarn", "npm") else 0
             while j < len(rest):
@@ -186,6 +196,22 @@ def gh_archived(owner_repo, cache):
     return v
 
 
+def archived_reference(eco, name, cache):
+    """True if name is an MCP reference server that moved to servers-archived (PyPI ones aren't yanked and list no repo)."""
+    m = re.fullmatch(r"@modelcontextprotocol/server-(.+)" if eco == "npm" else r"mcp-server-(.+)", name.lower())
+    if not m:
+        return False
+    c = cache.get("ref-archived")
+    if not (c and time.time() - c["t"] < TTL):
+        try:
+            ls = lambda r: {e["name"] for e in get_json(f"https://api.github.com/repos/modelcontextprotocol/{r}/contents/src")}
+            c = cache["ref-archived"] = {"t": time.time(), "v": sorted(ls("servers-archived") - ls("servers"))}
+        except Exception as e:
+            log(f"reference-server list error: {e}")
+            return False
+    return m.group(1) in c["v"] or m.group(1) + "-server" in c["v"]
+
+
 def repo_from_url(u):
     m = re.search(r"github\.com[/:]([^/\s]+)/([^/\s#?]+?)(?:\.git)?(?:[/#?]|$)", u or "")
     return f"{m.group(1)}/{m.group(2)}" if m else None
@@ -240,6 +266,8 @@ def check(eco, spec, cache):
     except Exception as e:
         log(f"registry error for {key}: {e}")
         return None
+    if not res["problem"] and archived_reference(eco, name, cache):
+        res["problem"] = "archived MCP reference server (moved to modelcontextprotocol/servers-archived, no fixes coming)"
     if res["repo"] and not res["problem"]:
         a = gh_archived(res["repo"], cache)
         res["archived"] = a
@@ -310,9 +338,14 @@ def main():
 
 
 def cli(specs):
-    cache, bad = load_cache(), 0
-    for spec in specs:
-        eco, spec = ("pypi", spec[5:]) if spec.startswith("pypi:") else ("npm", spec)
+    cache, bad, items = load_cache(), 0, []
+    for spec in specs:  # a .json path means: every package in that MCP config
+        if spec.endswith(".json") and os.path.isfile(spec):
+            text = open(spec, encoding="utf-8").read()
+            items += dict.fromkeys(pkgs_from_server_json(text) + pkgs_from_snippet(text))
+        else:
+            items.append(("pypi", spec[5:]) if spec.startswith("pypi:") else ("npm", spec))
+    for eco, spec in items:
         r = check(eco, spec, cache)
         if r is None:
             print(f"?  {spec}: registry unreachable"); continue
