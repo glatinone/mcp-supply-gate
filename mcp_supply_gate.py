@@ -117,12 +117,17 @@ def pkgs_from_argv(argv):
 
 def pkgs_from_command(cmd):
     found = []
-    for part in re.split(r"&&|\|\||[;|\n]", cmd):
-        try:
-            argv = shlex.split(part, posix=True)
+    for line in cmd.split("\n"):
+        try:  # split on ; | && only outside quotes, so a quoted "a && npx x" stays one argument
+            lx = shlex.shlex(line, posix=True, punctuation_chars=";|&")
+            lx.whitespace_split = True
+            toks, parts = list(lx), [[]]
+            for t in toks:
+                parts.append([]) if t and set(t) <= set(";|&") else parts[-1].append(t)
         except ValueError:
-            argv = part.split()
-        found += pkgs_from_argv(argv)
+            parts = [p.split() for p in re.split(r"&&|\|\||[;|]", line)]
+        for argv in parts:
+            found += pkgs_from_argv(argv)
         # claude mcp add-json name '{...}'
         if "add-json" in argv:
             for a in argv:
@@ -265,6 +270,13 @@ def main():
         if fp not in CONFIG_FILES:
             return
         text = (inp.get("content") if tool == "Write" else inp.get("new_string")) or ""
+        if tool == "Edit":  # check the file as it will be after the edit, so an args-only change is seen too
+            try:
+                old = open(inp["file_path"], encoding="utf-8").read()
+                n = -1 if inp.get("replace_all") else 1
+                text = old.replace(inp.get("old_string") or "", text, n) if inp.get("old_string") else text
+            except (OSError, KeyError, ValueError):
+                pass
         pkgs = pkgs_from_server_json(text) + pkgs_from_snippet(text)
     if not pkgs:
         return

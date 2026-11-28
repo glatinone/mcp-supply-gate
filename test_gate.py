@@ -21,6 +21,21 @@ assert g.pkgs_from_snippet('"args": ["-y", "@modelcontextprotocol/server-github"
 assert g.pkgs_from_snippet('"gh": {"command": "npx", "type": "stdio", "env": {"X": "1"}, "args": ["github-mcp-server"]}, "pw": {"args": ["@playwright/mcp"], "command": "npx"}') == [("npm", "github-mcp-server"), ("npm", "@playwright/mcp")]
 # the hint must not name an npm-looking repo an agent could turn into `npx github-mcp-server`
 assert "github/github-mcp-server" not in g.GITHUB_HINT and "api.githubcopilot.com/mcp/" in g.GITHUB_HINT
+# ; | && inside quotes is not a command separator
+assert pk('git commit -m "fix: a && npx -y @modelcontextprotocol/server-github"') == []
+assert pk('echo hi && npx -y @playwright/mcp | cat') == [("npm", "@playwright/mcp")]
+
+# an Edit that only swaps the package in args is checked against the file as it will be after the edit
+import io, json, os, sys, tempfile
+cfg = os.path.join(tempfile.mkdtemp(), ".mcp.json")
+open(cfg, "w").write('{"mcpServers": {"x": {"command": "npx", "args": ["-y", "@playwright/mcp"]}}}')
+real_check, seen = g.check, []
+g.check = lambda eco, spec, cache: seen.append(spec) or {"name": spec, "ver": "1", "publisher": "?", "repo": None, "problem": "deprecated"}
+sys.stdin = io.StringIO(json.dumps({"tool_name": "Edit", "tool_input": {"file_path": cfg, "old_string": '"@playwright/mcp"', "new_string": '"@modelcontextprotocol/server-github"'}}))
+out, sys.stdout = sys.stdout, io.StringIO()
+g.main(); printed, sys.stdout = sys.stdout.getvalue(), out
+assert seen == ["@modelcontextprotocol/server-github"] and '"deny"' in printed
+g.check = real_check
 
 # version ranges resolve from the packument (the registry answers 405 to /pkg/^2025), with a stubbed registry
 urls = []
@@ -28,4 +43,4 @@ g.get_json = lambda url, timeout=4: urls.append(url) or {"dist-tags": {"latest":
     "0.6.2": {"version": "0.6.2"}, "2025.4.8": {"version": "2025.4.8", "deprecated": "Archived"}}}
 r = g.check("npm", "@modelcontextprotocol/server-github@^2025", {})
 assert r["ver"] == "2025.4.8" and r["problem"].startswith("deprecated") and urls[-1].endswith("server-github")
-print("ok: 17 checks")
+print("ok: 20 checks")
