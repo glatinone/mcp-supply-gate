@@ -17,8 +17,8 @@ CACHE = os.path.join(HERE, ".mcp-supply-gate-cache.json")
 LOG = os.path.join(HERE, "mcp-supply-gate.log")
 ALLOW = os.path.join(HERE, "mcp-supply-gate.allow")
 TTL = 24 * 3600
-HINT = ("Pick a maintained alternative and tell the user why (for GitHub: the official github/github-mcp-server, "
-        "hosted at https://api.githubcopilot.com/mcp/). To allow it anyway, add the name to mcp-supply-gate.allow.")
+HINT = "Pick a maintained alternative and tell the user why. To allow it anyway, add the name to mcp-supply-gate.allow."
+GITHUB_HINT = " For GitHub: the official github/github-mcp-server, hosted at https://api.githubcopilot.com/mcp/."
 TRIGGER = re.compile(r"\b(npx|npm|pnpm|bunx|yarn|uvx|uv|pipx|claude)\b", re.I)
 CONFIG_FILES = (".mcp.json", "mcp.json", "claude_desktop_config.json", ".claude.json")
 
@@ -147,6 +147,8 @@ def pkgs_from_snippet(text):
     out = []
     for m in re.finditer(r'"command"\s*:\s*"([^"]+)"\s*,\s*"args"\s*:\s*\[([^\]]*)\]', text):
         out += pkgs_from_argv([m.group(1)] + re.findall(r'"([^"]*)"', m.group(2)))
+    for m in re.finditer(r'"args"\s*:\s*\[([^\]]*)\]\s*,\s*"command"\s*:\s*"([^"]+)"', text):
+        out += pkgs_from_argv([m.group(2)] + re.findall(r'"([^"]*)"', m.group(1)))
     return out
 
 
@@ -286,7 +288,7 @@ def main():
         pass
     log(f"{tool}: {'DENY' if blocked else 'pass'} :: " + " || ".join(blocked + notes))
     if blocked:
-        reason = "mcp-supply-gate blocked this: " + " ; ".join(blocked) + ". " + HINT
+        reason = "mcp-supply-gate blocked this: " + " ; ".join(blocked) + ". " + HINT + (GITHUB_HINT if any("github" in b.split(" |")[0] for b in blocked) else "")
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}}))
     else:
         print(json.dumps({"systemMessage": "mcp-supply-gate: " + " ; ".join(notes)}))
