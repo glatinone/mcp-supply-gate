@@ -195,7 +195,14 @@ def check(eco, spec, cache):
     res = {"eco": eco, "name": name, "ver": ver, "publisher": "?", "problem": None, "repo": None, "archived": None}
     try:
         if eco == "npm":
-            d = get_json("https://registry.npmjs.org/" + urllib.parse.quote(name, safe="@") + "/" + urllib.parse.quote(ver))
+            base = "https://registry.npmjs.org/" + urllib.parse.quote(name, safe="@")
+            if re.fullmatch(r"\d+\.\d+\.\d+(?:[-+].*)?|[A-Za-z][\w.-]*", ver):  # exact version or dist-tag
+                d = get_json(base + "/" + urllib.parse.quote(ver))
+            else:  # range or partial (^1, ~2.3, 2025, >=0): the registry can't resolve these, so pick from the packument
+                doc = get_json(base)
+                pre = re.sub(r"^[\^~>=<v\s]+", "", ver).rstrip(".x*")
+                vs = [v for v in doc.get("versions") or {} if v.startswith(pre)] if pre else []
+                d = doc["versions"][vs[-1] if vs else doc["dist-tags"]["latest"]]
             res["ver"] = d.get("version", ver)
             ms = [m.get("name") for m in d.get("maintainers") or [] if m.get("name")]
             res["publisher"] = ", ".join(ms) or (d.get("_npmUser") or {}).get("name", "?")
