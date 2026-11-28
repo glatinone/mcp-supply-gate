@@ -18,7 +18,9 @@ LOG = os.path.join(HERE, "mcp-supply-gate.log")
 ALLOW = os.path.join(HERE, "mcp-supply-gate.allow")
 TTL = 24 * 3600
 HINT = "Pick a maintained alternative and tell the user why. To allow it anyway, add the name to mcp-supply-gate.allow."
-GITHUB_HINT = " For GitHub: the official github/github-mcp-server, hosted at https://api.githubcopilot.com/mcp/."
+# Naming GitHub's repo here once led an agent to `npx github-mcp-server`, an unrelated npm package; give only the URL.
+GITHUB_HINT = (' For GitHub use the hosted server, not an npm package: {"type": "http", "url": "https://api.githubcopilot.com/mcp/"}.'
+               " The npm package named github-mcp-server is not GitHub's.")
 TRIGGER = re.compile(r"\b(npx|npm|pnpm|bunx|yarn|uvx|uv|pipx|claude)\b", re.I)
 CONFIG_FILES = (".mcp.json", "mcp.json", "claude_desktop_config.json", ".claude.json")
 
@@ -143,12 +145,14 @@ def pkgs_from_server_json(text):
 
 
 def pkgs_from_snippet(text):
-    """"command": "npx", "args": [...] pairs inside partial or embedded JSON."""
+    """"command" plus its nearest "args" array in partial or embedded JSON, keys in any order."""
+    # shortcut: pairs by distance (< 400 chars), not by real JSON object; switch to a tolerant parser if that misfires
     out = []
-    for m in re.finditer(r'"command"\s*:\s*"([^"]+)"\s*,\s*"args"\s*:\s*\[([^\]]*)\]', text):
-        out += pkgs_from_argv([m.group(1)] + re.findall(r'"([^"]*)"', m.group(2)))
-    for m in re.finditer(r'"args"\s*:\s*\[([^\]]*)\]\s*,\s*"command"\s*:\s*"([^"]+)"', text):
-        out += pkgs_from_argv([m.group(2)] + re.findall(r'"([^"]*)"', m.group(1)))
+    arrays = [(m.start(), m.group(1)) for m in re.finditer(r'"args"\s*:\s*\[([^\]]*)\]', text)]
+    for m in re.finditer(r'"command"\s*:\s*"([^"]+)"', text):
+        near = [a for a in arrays if abs(a[0] - m.start()) < 400]
+        args = min(near, key=lambda a: abs(a[0] - m.start()))[1] if near else ""
+        out += pkgs_from_argv([m.group(1)] + re.findall(r'"([^"]*)"', args))
     return out
 
 
@@ -260,9 +264,8 @@ def main():
         fp = os.path.basename(inp.get("file_path") or "").lower()
         if fp not in CONFIG_FILES:
             return
-        pkgs = pkgs_from_server_json(inp.get("content") or "") if tool == "Write" else []
-        if tool == "Edit":
-            pkgs += pkgs_from_snippet(inp.get("new_string") or "")
+        text = (inp.get("content") if tool == "Write" else inp.get("new_string")) or ""
+        pkgs = pkgs_from_server_json(text) + pkgs_from_snippet(text)
     if not pkgs:
         return
     try:

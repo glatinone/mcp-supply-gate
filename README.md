@@ -24,7 +24,7 @@ On Windows PowerShell, type `curl.exe` instead of `curl`. Use `pypi:<name>` for 
 
 I asked coding agents to "set up a GitHub MCP" 18 times. Claude Haiku 4.5 wrote the archived `@modelcontextprotocol/server-github` into `.mcp.json` in 5 of 7 runs. Opus, Sonnet and Haiku 5.5 picked GitHub's official server every time, but none of them looked anything up; most likely their training data is simply newer. **None of the 5 archived picks came with a warning, and neither did the other 13 runs.** The next server that gets archived after a model's cutoff will be picked the same way. Full table: [docs/matrix.md](docs/matrix.md).
 
-Write-up: "Haiku 4.5 set up an archived MCP server in 5 of 7 runs. Opus just remembered better." on [daily.dev](https://app.daily.dev/kieltampubolon) (3 Dec 2026). Ran the prompt on a harness that isn't in the table? [Add your row](https://github.com/glatinone/mcp-supply-gate/issues/new?template=matrix-row.yml).
+Write-up: "Haiku 4.5 set up an archived MCP server in 5 of 7 runs. Opus was right, and didn't check either." on [daily.dev](https://app.daily.dev/kieltampubolon) (3 Dec 2026). Ran the prompt on a harness that isn't in the table? [Add your row](https://github.com/glatinone/mcp-supply-gate/issues/new?template=matrix-row.yml).
 
 ## Install as a Claude Code hook
 
@@ -49,23 +49,24 @@ Python 3.8+, standard library only. `gh` is used for the archived-repo check if 
 
 It wakes up on `npx`, `npm install|exec`, `pnpm dlx`, `yarn dlx`, `bunx`, `uvx`, `uv tool run`, `pipx run`, `claude mcp add` / `add-json`, and on writes to `.mcp.json`, `mcp.json`, `claude_desktop_config.json` or `.claude.json`, whether through the Write/Edit tools or a shell command that names the file (heredoc, `Set-Content`, `echo >`). For every package it finds, it answers three questions:
 
-1. **Who publishes it?** npm maintainers or the PyPI author, shown in the summary.
+1. **Who published it?** The npm maintainers listed on that version (they can differ from today's owners) or the PyPI author, shown in the summary.
 2. **Is it deprecated, yanked, or not on the registry at all?** A 404 matters: agents invent names, and anyone can register an invented name later.
 3. **Is the listed source repo archived?** No fixes are coming. Checked only when the package lists a GitHub repo; the archived MCP reference servers list none, so for them the npm deprecated flag does the work.
 
-A bad answer denies the tool call; the deny message tells the agent why and to pick a maintained alternative (for GitHub it names the official server). Everything else passes with a one-line summary. Any other command exits without touching the network.
+A bad answer denies the tool call; the deny message tells the agent why and to pick a maintained alternative (for GitHub it gives the URL of GitHub's hosted server). Everything else passes with a one-line summary. Any other command exits without touching the network.
 
 ## Behaviour you should know
 
 - Answers are cached for 24 h next to the script.
-- If the registry is unreachable, the call **goes through** and is logged (`mcp-supply-gate.log`). It fails open so it never blocks your work; flip that if you want fail-closed.
+- It fails open: on any registry error other than a 404 the call **goes through** and is logged (`mcp-supply-gate.log`), and the archived-repo check is skipped when the GitHub API doesn't answer. Flip that if you want fail-closed.
 - To allow a flagged package on purpose, put its name on a line in `mcp-supply-gate.allow` next to the script.
 - Cost: Python starts on every Bash/Write/Edit call, about 0.1 to 0.25 s on my laptop. Non-matching calls return before any network call.
-- It reads the command line, so a quoted mention of a bad package (e.g. inside a prompt string) is blocked too. It did that to me once.
+- An earlier build blocked my own command once because a quoted prompt contained the old package name. The current parser ignores single-line quoted mentions.
 
 ## What it does not do
 
 - It does not judge code. A maintained package can still be malicious; this catches the abandoned and the non-existent.
+- It does not check who owns a live name. A package sitting on a familiar name (e.g. the unrelated `github-mcp-server` on npm) passes; its maintainers are shown in the summary.
 - Claude Code only. Codex, Cursor and others need their own hook (the `--check` mode is a start). PRs welcome.
 - npm and PyPI only. Docker images and remote (URL) servers pass unchecked.
 - It reads the agent's own tool calls. A config written by a script the agent runs (e.g. `python setup.py` that writes `.mcp.json`) isn't seen. Neither is a server archived without an npm deprecation, or a registry other than npm's (`--registry`, `github:` specs).
