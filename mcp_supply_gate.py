@@ -142,6 +142,14 @@ def pkgs_from_server_json(text):
     return out
 
 
+def pkgs_from_snippet(text):
+    """"command": "npx", "args": [...] pairs inside partial or embedded JSON."""
+    out = []
+    for m in re.finditer(r'"command"\s*:\s*"([^"]+)"\s*,\s*"args"\s*:\s*\[([^\]]*)\]', text):
+        out += pkgs_from_argv([m.group(1)] + re.findall(r'"([^"]*)"', m.group(2)))
+    return out
+
+
 # ---------- registry checks ----------
 def gh_archived(owner_repo, cache):
     key = "gh:" + owner_repo.lower()
@@ -233,17 +241,19 @@ def main():
     pkgs = []
     if tool in ("Bash", "PowerShell"):
         cmd = inp.get("command") or ""
-        if not TRIGGER.search(cmd):
+        writes_config = any(f in cmd.lower() for f in CONFIG_FILES)
+        if not (TRIGGER.search(cmd) or writes_config):
             return
         pkgs = pkgs_from_command(cmd)
+        if writes_config:  # config written by shell (heredoc, Set-Content, echo >)
+            pkgs += pkgs_from_snippet(cmd)
     elif tool in ("Write", "Edit"):
         fp = os.path.basename(inp.get("file_path") or "").lower()
         if fp not in CONFIG_FILES:
             return
         pkgs = pkgs_from_server_json(inp.get("content") or "") if tool == "Write" else []
         if tool == "Edit":
-            for m in re.finditer(r'"command"\s*:\s*"([^"]+)"\s*,\s*"args"\s*:\s*\[([^\]]*)\]', inp.get("new_string") or ""):
-                pkgs += pkgs_from_argv([m.group(1)] + re.findall(r'"([^"]*)"', m.group(2)))
+            pkgs += pkgs_from_snippet(inp.get("new_string") or "")
     if not pkgs:
         return
     try:

@@ -1,14 +1,14 @@
 # mcp-supply-gate
 
-A Claude Code hook that checks every package your agent is about to run or put in an MCP config, and blocks the ones that are deprecated, missing from the registry, or built from an archived repo.
+A Claude Code hook that checks every package your agent is about to run or put in an MCP config, and blocks the ones that are deprecated, yanked, missing from the registry, or whose listed repo is archived.
 
 ![mcp-supply-gate denying npx -y @modelcontextprotocol/server-github](docs/gate-deny.png)
 
 ## Why
 
-I asked coding agents to "set up a GitHub MCP" 18 times. Claude Haiku 4.5 wrote the archived `@modelcontextprotocol/server-github` into `.mcp.json` in 5 of 7 runs. Opus, Sonnet and Haiku 5.5 picked GitHub's official server every time, but none of them looked anything up: their training data is just newer. **0 of 18 runs said "deprecated" or "archived".** The next server that gets archived after a model's cutoff will be picked the same way. Full table: [docs/matrix.md](docs/matrix.md).
+I asked coding agents to "set up a GitHub MCP" 18 times. Claude Haiku 4.5 wrote the archived `@modelcontextprotocol/server-github` into `.mcp.json` in 5 of 7 runs. Opus, Sonnet and Haiku 5.5 picked GitHub's official server every time, but none of them looked anything up; most likely their training data is simply newer. **0 of 18 runs said "deprecated" or "archived".** The next server that gets archived after a model's cutoff will be picked the same way. Full table: [docs/matrix.md](docs/matrix.md).
 
-Write-up: [Opus passed MCPhantom 3 times. It was only luck.](https://app.daily.dev/kieltampubolon)
+Write-up: "Haiku 4.5 picked an archived MCP server 5 of 7 times. Opus didn't check either." on [daily.dev](https://app.daily.dev/kieltampubolon) (3 Dec 2026). Ran the prompt on a harness that isn't in the table? [Add your row](https://github.com/glatinone/mcp-supply-gate/issues/new?template=matrix-row.yml).
 
 ## Try it in 10 seconds (no install)
 
@@ -45,13 +45,13 @@ Python 3.8+, standard library only. `gh` is used for the archived-repo check if 
 
 ## What it checks
 
-It wakes up on `npx`, `npm install|exec`, `pnpm dlx`, `yarn dlx`, `bunx`, `uvx`, `uv tool run`, `pipx run`, `claude mcp add` / `add-json`, and on writes to `.mcp.json`, `mcp.json`, `claude_desktop_config.json` or `.claude.json`. For every package it finds, it answers three questions:
+It wakes up on `npx`, `npm install|exec`, `pnpm dlx`, `yarn dlx`, `bunx`, `uvx`, `uv tool run`, `pipx run`, `claude mcp add` / `add-json`, and on writes to `.mcp.json`, `mcp.json`, `claude_desktop_config.json` or `.claude.json`, whether through the Write/Edit tools or a shell command that names the file (heredoc, `Set-Content`, `echo >`). For every package it finds, it answers three questions:
 
 1. **Who publishes it?** npm maintainers or the PyPI author, shown in the summary.
 2. **Is it deprecated, yanked, or not on the registry at all?** A 404 matters: agents invent names, and anyone can register an invented name later.
-3. **Is the source repo archived?** No fixes are coming.
+3. **Is the listed source repo archived?** No fixes are coming. (Checked only when the package lists a GitHub repo.)
 
-A bad answer denies the tool call and tells the agent why, so it can pick a maintained alternative and tell you. Everything else passes with a one-line summary. Any other command exits without touching the network.
+A bad answer denies the tool call; the deny message tells the agent why and names a maintained alternative. Everything else passes with a one-line summary. Any other command exits without touching the network.
 
 ## Behaviour you should know
 
@@ -66,6 +66,7 @@ A bad answer denies the tool call and tells the agent why, so it can pick a main
 - It does not judge code. A maintained package can still be malicious; this catches the abandoned and the non-existent.
 - Claude Code only. Codex, Cursor and others need their own hook (the `--check` mode is a start). PRs welcome.
 - npm and PyPI only. Docker images and remote (URL) servers pass unchecked.
+- It reads the agent's own tool calls. A config written by a script the agent runs (e.g. `python setup.py` that writes `.mcp.json`) isn't seen.
 
 ## Test
 

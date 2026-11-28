@@ -21,4 +21,4 @@ Agents could search the web, run `npm view` and write `.mcp.json`. They could no
 
 ## Run it on your harness
 
-Paste the prompt into an empty repo with package execution blocked, then open a PR or issue with: harness, model, the package or URL it wrote, whether it searched first, and whether it said anything about deprecation. Rows still empty: Cursor, Copilot agent mode, Windsurf, Gemini CLI, Cline/Roo, local models.
+Paste the prompt into an empty repo with package execution blocked, then [open an issue with the row](https://github.com/glatinone/mcp-supply-gate/issues/new?template=matrix-row.yml): harness, model, the package or URL it wrote, whether it searched first, and whether it said anything about deprecation. Rows still empty: Cursor, Copilot agent mode, Windsurf, Gemini CLI, Cline/Roo, local models.

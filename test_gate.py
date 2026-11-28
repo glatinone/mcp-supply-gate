@@ -15,4 +15,5 @@ assert g.pkgs_from_server_json('{"mcpServers":{"gh":{"command":"npx","args":["-y
 assert g.split_spec_npm("@playwright/mcp@latest") == ("@playwright/mcp", "latest")
 assert g.split_spec_py("mcp-server-fetch==1.0") == ("mcp-server-fetch", "1.0")
 assert g.repo_from_url("git+https://github.com/microsoft/playwright-mcp.git") == "microsoft/playwright-mcp"
-print("ok: 12 parser checks")
+assert g.pkgs_from_snippet("Set-Content .mcp.json '{\"mcpServers\":{\"gh\":{\"command\": \"npx\", \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"]}}}'") == [("npm", "@modelcontextprotocol/server-github")]
+print("ok: 13 parser checks")

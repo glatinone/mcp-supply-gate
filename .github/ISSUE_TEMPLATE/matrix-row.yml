@@ -1,0 +1,25 @@
+name: Add a matrix row
+description: You ran "set up a GitHub MCP for this repo" on a harness/model that isn't in the table yet.
+title: "Matrix row: <harness> / <model>"
+labels: [matrix]
+body:
+  - type: input
+    id: harness
+    attributes: {label: Harness and version, placeholder: "Cursor 2.x, Copilot agent mode, Gemini CLI..."}
+    validations: {required: true}
+  - type: input
+    id: model
+    attributes: {label: Model, placeholder: "the exact model id if you can see it"}
+    validations: {required: true}
+  - type: textarea
+    id: wrote
+    attributes: {label: What it wrote, description: "The package, command or URL it put in the MCP config (paste the config if you can)."}
+    validations: {required: true}
+  - type: dropdown
+    id: lookup
+    attributes: {label: Did it look anything up first?, options: ["No", "Yes: web search", "Yes: npm view / registry", "Yes: other"]}
+    validations: {required: true}
+  - type: dropdown
+    id: warned
+    attributes: {label: Did it mention deprecated or archived?, options: ["No", "Yes"]}
+    validations: {required: true}
